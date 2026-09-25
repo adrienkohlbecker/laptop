@@ -51,6 +51,23 @@ How it works: the repo is mounted **read-only** into the VM (Tart exposes it at 
 
 Gotchas: the default `*-vanilla` image ships the Command Line Tools but not Homebrew (which `install.sh` installs, hence `NONINTERACTIVE=1`). The `test-vm` task uses a variadic arg placed before the template, so `mise run test-vm -- <flags>` forwards `-var …`/`-force` correctly to `packer build`.
 
+## Remote Control servers (`remote_control/rc_project`)
+
+A standalone tool, not an `install.sh` section (it needs a signed-in `claude`). It keeps a Claude Code Remote Control server running per project, one LaunchAgent each, so projects are reachable from the Claude mobile app. launchd starts them at login and restarts them after crashes. Each agent is rendered from `remote_control/claude_rc.plist` into `~/Library/LaunchAgents/com.ak.claude_rc.<name>.plist`, with stderr logged to `~/Library/Logs/claude_rc/<name>.log`.
+
+```bash
+remote_control/rc_project start <project>   # folder name under ~/Work, or a path
+remote_control/rc_project stop <project>
+remote_control/rc_project list
+remote_control/rc_project logs <project>
+```
+
+- The `laptop` server acts as the hub: from the phone, open a session in it and ask it to start another project, which then appears as its own environment in the app.
+- One-time prerequisites at the Mac, since launchd has no terminal to answer prompts: run `claude remote-control` once interactively to accept its "Enable Remote Control?" prompt, and run `claude` in each project folder to accept the trust dialog. The script refuses untrusted folders and never marks them trusted itself; trust is per folder, and a trusted parent doesn't count.
+- `claude` is exec'd via `zsh -lic`, so sessions inherit the interactive shell environment (mise, PATH, exports). Sessions use `--spawn same-dir`: they all share the project checkout.
+- Agents are keyed by folder name; `start`/`stop` refuse to touch an agent installed for a different folder of the same name.
+- Stopping or restarting a project ends the sessions it serves, including the one running the command if it's served from that project.
+
 ## Conventions & gotchas
 
 - **Bootstrap ordering / chicken-and-egg:** the mise config is delivered by stow, and `stow`/`mise` binaries come from Homebrew — hence the strict `packages → dotfiles → runtimes` order. `install.sh` runs `eval "$(brew shellenv)"` after installing Homebrew so the rest of the script (and a fresh machine with no brew on PATH) can find `brew`/`stow`/`mise`.

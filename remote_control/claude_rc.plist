@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template for the per-project Remote Control LaunchAgents that rc_project
+  installs. rc_project fills the PLACEHOLDER values with `plutil -replace`
+  (Label, WorkingDirectory, StandardErrorPath) and appends the session name to
+  ProgramArguments, which therefore must end with the name flag.
+
+   - launchd sources no shell init, so claude is exec'd from a login interactive
+     zsh: sessions get the same environment (mise, PATH, exports) as ones
+     started from a terminal. The argument after the command string fills $0.
+   - ProcessType Interactive keeps macOS from throttling builds and tests the
+     way it does background jobs.
+   - Only stderr is logged: stdout carries the status display, which redraws
+     continuously and would grow the log without bound.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>PLACEHOLDER</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>-lic</string>
+    <string>exec claude "$@"</string>
+    <string>zsh</string>
+    <string>remote-control</string>
+    <string>--spawn</string>
+    <string>same-dir</string>
+    <string>--name</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>PLACEHOLDER</string>
+
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+  <key>ProcessType</key>
+  <string>Interactive</string>
+
+  <key>StandardOutPath</key>
+  <string>/dev/null</string>
+  <key>StandardErrorPath</key>
+  <string>PLACEHOLDER</string>
+</dict>
+</plist>
