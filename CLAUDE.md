@@ -64,7 +64,8 @@ remote_control/rc_project logs <project>
 
 - The `laptop` server acts as the hub: from the phone, open a session in it and ask it to start another project, which then appears as its own environment in the app.
 - One-time prerequisites at the Mac, since launchd has no terminal to answer prompts: run `claude remote-control` once interactively to accept its "Enable Remote Control?" prompt, and run `claude` in each project folder to accept the trust dialog. The script refuses untrusted folders and never marks them trusted itself; trust is per folder, and a trusted parent doesn't count.
-- `claude` is exec'd via `zsh -lic`, so sessions inherit the interactive shell environment (mise, PATH, exports). Sessions use `--spawn same-dir`: they all share the project checkout.
+- `claude` runs as a child of `zsh -lic`, so sessions inherit the interactive shell environment (mise, PATH, exports). Sessions use `--spawn same-dir`: they all share the project checkout.
+- launchd jobs can't answer macOS privacy prompts, so folders under `~/Library/Mobile Documents` (iCloud Drive) are unreadable until `/bin/zsh` has Full Disk Access (System Settings → Privacy & Security). zsh deliberately stays the parent process so that grant applies; see the template's comment.
 - Agents are keyed by folder name; `start`/`stop` refuse to touch an agent installed for a different folder of the same name.
 - Stopping or restarting a project ends the sessions it serves, including the one running the command if it's served from that project.
 
