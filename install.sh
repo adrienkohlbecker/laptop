@@ -44,7 +44,9 @@ warn() { printf '  %s⚠%s  %s\n' "$YELLOW" "$RESET" "$*" >&2; }
 die()  { DIE_CALLED=1; printf '\n%s✗ %s%s\n' "$RED" "$*" "$RESET" >&2; exit 1; }
 
 # Escape XML metacharacters so a value can be safely interpolated into a plist.
-xml_escape() { local s=$1; s=${s//&/&amp;}; s=${s//</&lt;}; s=${s//>/&gt;}; printf '%s' "$s"; }
+# The & in each replacement is backslashed because bash 5.2+ (patsub_replacement)
+# expands a bare & to the matched text.
+xml_escape() { local s=$1; s=${s//&/\&amp;}; s=${s//</\&lt;}; s=${s//>/\&gt;}; printf '%s' "$s"; }
 
 # On any non-zero exit before we finish, report which step was running — a bare
 # `set -e` abort otherwise dies with only a numeric code.
