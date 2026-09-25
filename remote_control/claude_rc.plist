@@ -6,9 +6,17 @@
   (Label, WorkingDirectory, StandardErrorPath) and appends the session name to
   ProgramArguments, which therefore must end with the name flag.
 
-   - launchd sources no shell init, so claude is exec'd from a login interactive
+   - launchd sources no shell init, so claude runs under a login interactive
      zsh: sessions get the same environment (mise, PATH, exports) as ones
      started from a terminal. The argument after the command string fills $0.
+   - zsh deliberately stays the parent instead of exec'ing claude: macOS
+     privacy checks (TCC) then apply to /bin/zsh, a stable path that can hold
+     Full Disk Access (needed for iCloud Drive folders), unlike claude's
+     versioned binary. Because an interactive zsh ignores SIGTERM and job
+     control would move claude to its own process group, the wrapper turns
+     monitor off, forwards TERM to claude, and keeps waiting until claude has
+     exited: a trapped signal interrupts `wait`, and exiting early would let a
+     restart register before claude has deregistered (HTTP 409).
    - ProcessType Interactive keeps macOS from throttling builds and tests the
      way it does background jobs.
    - Only stderr is logged: stdout carries the status display, which redraws
@@ -23,7 +31,7 @@
   <array>
     <string>/bin/zsh</string>
     <string>-lic</string>
-    <string>exec claude "$@"</string>
+    <string>setopt no_monitor; claude "$@" &amp; pid=$!; trap 'kill -TERM $pid' TERM; while kill -0 $pid 2&gt;/dev/null; do wait $pid; done</string>
     <string>zsh</string>
     <string>remote-control</string>
     <string>--spawn</string>
