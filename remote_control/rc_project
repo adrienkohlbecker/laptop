@@ -10,10 +10,17 @@
 #   rc_project stop <project>    # stop the server and remove its agent
 #   rc_project list              # show installed servers and their state
 #   rc_project logs <project>    # tail the server's log
+#   rc_project refresh           # restart servers running an outdated claude
 #
 # <project> is a folder name under ~/Work, or a path. Every session a server
 # spawns works directly in that folder (`--spawn same-dir`), so concurrent
 # sessions share one checkout. The agents are rendered from claude_rc.plist.
+#
+# claude updates itself in the background, but a running server keeps its old
+# binary. `start` therefore also installs a nightly agent (claude_rc_refresh.plist)
+# that runs `refresh`: servers whose binary differs from the current `claude`
+# are restarted, which brings their sessions back but interrupts a turn in
+# progress. Removing the last server removes that agent too.
 #
 # Prerequisites, both one-time steps at the Mac since launchd has no terminal
 # to answer prompts:
@@ -30,10 +37,12 @@ IFS=$'\n\t'
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 TEMPLATE="$SCRIPT_DIR/claude_rc.plist"
+REFRESH_TEMPLATE="$SCRIPT_DIR/claude_rc_refresh.plist"
 WORK_DIR="$HOME/Work"
 AGENTS_DIR="$HOME/Library/LaunchAgents"
 LOG_DIR="$HOME/Library/Logs/claude_rc"
 LABEL_PREFIX="com.ak.claude_rc"
+REFRESH_LABEL="com.ak.claude_rc_refresh"
 DOMAIN="gui/$(id -u)"
 
 TMP_PLIST=""
@@ -63,6 +72,7 @@ canonical_dir() {
 }
 
 plist_path() { printf '%s/%s.%s.plist' "$AGENTS_DIR" "$LABEL_PREFIX" "$1"; }
+refresh_plist_path() { printf '%s/%s.plist' "$AGENTS_DIR" "$REFRESH_LABEL"; }
 log_path() { printf '%s/%s.log' "$LOG_DIR" "$1"; }
 
 # Server mode needs trust recorded for the folder itself; a trusted parent
@@ -96,21 +106,47 @@ render_plist() {
   plutil -lint -s "$TMP_PLIST" || die "rendered an invalid plist from $TEMPLATE"
 }
 
+# Takes a full launchd label.
 unload() {
   # bootout fails when the agent isn't loaded, which is the state we want.
-  launchctl bootout "$DOMAIN/$LABEL_PREFIX.$1" 2>/dev/null || true
+  launchctl bootout "$DOMAIN/$1" 2>/dev/null || true
   # bootout returns while the job is still shutting down, and bootstrapping the
   # same label before it's gone fails with "Input/output error".
   for _ in $(seq 20); do
-    launchctl print "$DOMAIN/$LABEL_PREFIX.$1" >/dev/null 2>&1 || return 0
+    launchctl print "$DOMAIN/$1" >/dev/null 2>&1 || return 0
     sleep 0.5
   done
-  die "$LABEL_PREFIX.$1 is still loaded 10s after bootout"
+  die "$1 is still loaded 10s after bootout"
 }
 
 remove() {
-  unload "$1"
+  unload "$LABEL_PREFIX.$1"
   rm -f "$(plist_path "$1")"
+}
+
+# Names of the installed project servers, one per line.
+installed_names() {
+  local plist name
+  for plist in "$AGENTS_DIR/$LABEL_PREFIX".*.plist; do
+    [ -e "$plist" ] || continue
+    name=${plist##*/"$LABEL_PREFIX".}
+    printf '%s\n' "${name%.plist}"
+  done
+}
+
+# (Re)install the nightly refresh agent. Idempotent; it only runs at 04:30, so
+# reloading it never interrupts anything.
+install_refresh() {
+  local log="$HOME/Library/Logs/claude_rc_refresh.log"
+  TMP_PLIST=$(mktemp "$AGENTS_DIR/.$REFRESH_LABEL.XXXXXX")
+  cp "$REFRESH_TEMPLATE" "$TMP_PLIST"
+  plutil -insert ProgramArguments -string "$SCRIPT_DIR/rc_project" -append "$TMP_PLIST"
+  plutil -replace StandardOutPath -string "$log" "$TMP_PLIST"
+  plutil -replace StandardErrorPath -string "$log" "$TMP_PLIST"
+  plutil -lint -s "$TMP_PLIST" || die "rendered an invalid plist from $REFRESH_TEMPLATE"
+  unload "$REFRESH_LABEL"
+  mv "$TMP_PLIST" "$(refresh_plist_path)"
+  launchctl bootstrap "$DOMAIN" "$(refresh_plist_path)"
 }
 
 # The PID of the project's running server; fails when it isn't running.
@@ -144,7 +180,7 @@ cmd_start() {
 
   # Validate the new agent before touching the running one.
   render_plist "$name" "$dir"
-  unload "$name"
+  unload "$LABEL_PREFIX.$name"
   mv "$TMP_PLIST" "$(plist_path "$name")"
   offset=$(stat -f %z "$(log_path "$name")" 2>/dev/null || echo 0)
   if ! launchctl bootstrap "$DOMAIN" "$(plist_path "$name")"; then
@@ -152,6 +188,7 @@ cmd_start() {
     die "launchctl bootstrap failed; the $name agent was removed"
   fi
   await_ready "$name" "$offset"
+  install_refresh
   printf '%s: serving %s; open it in the Claude app under Code\n' "$name" "$dir"
 }
 
@@ -163,15 +200,16 @@ cmd_stop() {
   [ -f "$(plist_path "$name")" ] || die "no server installed for $name"
   check_owner "$name" "$dir"
   remove "$name"
+  if [ -z "$(installed_names)" ]; then
+    unload "$REFRESH_LABEL"
+    rm -f "$(refresh_plist_path)"
+  fi
   printf '%s: stopped\n' "$name"
 }
 
 cmd_list() {
-  local plist name pid state
-  shopt -s nullglob
-  for plist in "$AGENTS_DIR/$LABEL_PREFIX".*.plist; do
-    name=${plist##*/"$LABEL_PREFIX".}
-    name=${name%.plist}
+  local name pid state
+  for name in $(installed_names); do
     # `launchctl list` prints "-" as the PID of a loaded job that isn't running.
     pid=$(launchctl list | awk -v l="$LABEL_PREFIX.$name" '$3 == l { print $1 }')
     case "$pid" in
@@ -179,7 +217,23 @@ cmd_list() {
       -) state="restarting" ;;
       *) state="running" ;;
     esac
-    printf '%-30s %-11s %s\n' "$name" "$state" "$(plutil -extract WorkingDirectory raw "$plist")"
+    printf '%-30s %-11s %s\n' "$name" "$state" "$(plutil -extract WorkingDirectory raw "$(plist_path "$name")")"
+  done
+}
+
+# Restart each running server whose claude binary isn't the one `claude` now
+# resolves to. kickstart -k goes through the job's TERM handling, so the old
+# claude deregisters before the new one starts.
+cmd_refresh() {
+  local current name zpid cpid running
+  current=$(readlink -f "$(command -v claude)")
+  for name in $(installed_names); do
+    zpid=$(job_pid "$name") || continue
+    cpid=$(pgrep -P "$zpid" -f 'remote-control') || continue
+    running=$(lsof -a -p "$cpid" -d txt -Fn | awk '/^n/ { print substr($0, 2); exit }')
+    [ "$running" != "$current" ] || continue
+    printf '%s %s: restarting, %s -> %s\n' "$(date '+%F %T')" "$name" "$running" "$current"
+    launchctl kickstart -k "$DOMAIN/$LABEL_PREFIX.$name"
   done
 }
 
@@ -193,5 +247,6 @@ case "${1:-}" in
   stop) shift; cmd_stop "$@" ;;
   list) shift; cmd_list ;;
   logs) shift; cmd_logs "$@" ;;
+  refresh) shift; cmd_refresh ;;
   *) sed -n '2,/^$/s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

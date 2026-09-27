@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template for the LaunchAgent that runs `rc_project refresh` nightly, so the
+  Remote Control servers pick up claude's background self-updates. rc_project
+  fills StandardOutPath/StandardErrorPath with `plutil -replace` and appends
+  its own path to ProgramArguments, where it becomes $0 of the command string.
+
+   - It runs under the same login interactive zsh as the servers, so `claude`
+     resolves to the same binary they would start.
+   - A missed run (Mac asleep or off) happens at the next wake.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.ak.claude_rc_refresh</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>-lic</string>
+    <string>exec "$0" refresh</string>
+  </array>
+
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key><integer>4</integer>
+    <key>Minute</key><integer>30</integer>
+  </dict>
+
+  <key>StandardOutPath</key>
+  <string>PLACEHOLDER</string>
+  <key>StandardErrorPath</key>
+  <string>PLACEHOLDER</string>
+</dict>
+</plist>
