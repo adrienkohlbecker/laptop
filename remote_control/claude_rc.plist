@@ -3,8 +3,8 @@
 <!--
   Template for the per-project Remote Control LaunchAgents that rc_project
   installs. rc_project fills the PLACEHOLDER values with `plutil -replace`
-  (Label, WorkingDirectory, StandardErrorPath) and appends the session name to
-  ProgramArguments, which therefore must end with the name flag.
+  (Label, WorkingDirectory, StandardErrorPath) and appends the project name to
+  ProgramArguments, which therefore must end with the name-prefix flag.
 
    - launchd sources no shell init, so claude runs under a login interactive
      zsh: sessions get the same environment (mise, PATH, exports) as ones
@@ -17,6 +17,9 @@
      monitor off, forwards TERM to claude, and keeps waiting until claude has
      exited: a trapped signal interrupts `wait`, and exiting early would let a
      restart register before claude has deregistered (HTTP 409).
+   - The project name is only a prefix for auto-generated session titles
+     (like laptop-graceful-unicorn). A fixed title would pin every session
+     to the same name and stop Claude retitling it from the conversation.
    - ProcessType Interactive keeps macOS from throttling builds and tests the
      way it does background jobs.
    - Only stderr is logged: stdout carries the status display, which redraws
@@ -36,7 +39,7 @@
     <string>remote-control</string>
     <string>--spawn</string>
     <string>same-dir</string>
-    <string>--name</string>
+    <string>--remote-control-session-name-prefix</string>
   </array>
 
   <key>WorkingDirectory</key>

@@ -57,7 +57,7 @@ project_dir() {
   esac
 }
 
-# The launchd label and session name, derived from the folder name.
+# The launchd label and session-title prefix, derived from the folder name.
 project_name() {
   local name
   name=$(basename -- "$1")
@@ -99,7 +99,7 @@ render_plist() {
   cp "$TEMPLATE" "$TMP_PLIST"
   plutil -replace Label -string "$LABEL_PREFIX.$name" "$TMP_PLIST"
   # -replace on an array index inserts rather than replaces, so the template's
-  # arguments end at --name and the name is appended.
+  # arguments end at the name-prefix flag and the name is appended.
   plutil -insert ProgramArguments -string "$name" -append "$TMP_PLIST"
   plutil -replace WorkingDirectory -string "$dir" "$TMP_PLIST"
   plutil -replace StandardErrorPath -string "$(log_path "$name")" "$TMP_PLIST"
