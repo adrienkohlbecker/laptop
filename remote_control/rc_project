@@ -61,8 +61,8 @@ project_dir() {
 project_name() {
   local name
   name=$(basename -- "$1")
-  [[ $name =~ ^[A-Za-z0-9._-]+$ ]] || die "folder name '$name' is not usable as a launchd label"
-  printf '%s' "$name"
+  # Spaces and other characters aren't valid in a launchd label.
+  printf '%s' "${name//[^A-Za-z0-9._-]/_}"
 }
 
 # Resolve symlinks when the folder exists; a deleted project's path is kept as
