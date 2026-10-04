@@ -3,27 +3,26 @@
 <!--
   Template for the per-project Remote Control LaunchAgents that rc_project
   installs. rc_project fills the PLACEHOLDER values with `plutil -replace`
-  (Label, WorkingDirectory, StandardErrorPath) and appends the project name to
-  ProgramArguments, which therefore must end with the name-prefix flag.
+  (Label, WorkingDirectory, StandardErrorPath) and appends two strings to
+  ProgramArguments: the path to rc_serve, which becomes $0, and the project
+  name, which becomes $1.
 
-   - launchd sources no shell init, so claude runs under a login interactive
+   - The server itself is rc_serve, which waits for the API before starting
+     claude and timestamps what it does; keeping it in a script rather than in
+     this command string leaves the supervision readable and lets the plist
+     carry no claude flags at all.
+   - launchd sources no shell init, so rc_serve runs under a login interactive
      zsh: sessions get the same environment (mise, PATH, exports) as ones
-     started from a terminal. The argument after the command string fills $0.
-   - zsh deliberately stays the parent instead of exec'ing claude: macOS
-     privacy checks (TCC) then apply to /bin/zsh, a stable path that can hold
-     Full Disk Access (needed for iCloud Drive folders), unlike claude's
-     versioned binary. Because an interactive zsh ignores SIGTERM and job
-     control would move claude to its own process group, the wrapper turns
-     monitor off, forwards TERM to claude, and keeps waiting until claude has
-     exited: a trapped signal interrupts `wait`, and exiting early would let a
-     restart register before claude has deregistered (HTTP 409).
-   - The project name is only a prefix for auto-generated session titles
-     (like laptop-graceful-unicorn). A fixed title would pin every session
-     to the same name and stop Claude retitling it from the conversation.
+     started from a terminal.
+   - `exec` replaces that zsh with rc_serve, which is itself a zsh script, so
+     claude's parent is still /bin/zsh: macOS privacy checks (TCC) apply to a
+     stable path that can hold Full Disk Access (needed for iCloud Drive
+     folders), unlike claude's versioned binary.
    - ProcessType Interactive keeps macOS from throttling builds and tests the
      way it does background jobs.
    - Only stderr is logged: stdout carries the status display, which redraws
-     continuously and would grow the log without bound.
+     continuously and would grow the log without bound. rc_serve logs to
+     stderr for the same reason.
 -->
 <plist version="1.0">
 <dict>
@@ -34,12 +33,7 @@
   <array>
     <string>/bin/zsh</string>
     <string>-lic</string>
-    <string>setopt no_monitor; claude "$@" &amp; pid=$!; trap 'kill -TERM $pid' TERM; while kill -0 $pid 2&gt;/dev/null; do wait $pid; done</string>
-    <string>zsh</string>
-    <string>remote-control</string>
-    <string>--spawn</string>
-    <string>same-dir</string>
-    <string>--remote-control-session-name-prefix</string>
+    <string>exec "$0" "$1"</string>
   </array>
 
   <key>WorkingDirectory</key>

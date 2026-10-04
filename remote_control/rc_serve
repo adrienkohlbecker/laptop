@@ -1,0 +1,44 @@
+#!/bin/zsh
+#
+# Runs one project's Remote Control server for the LaunchAgent that rc_project
+# installs. Usage: rc_serve <project-name> — the prefix for auto-generated
+# session titles (laptop-graceful-unicorn). A fixed --name would pin every
+# session to one title and stop Claude retitling it from the conversation.
+#
+# Being zsh keeps /bin/zsh as claude's parent once the agent's login shell
+# execs this, so the Full Disk Access grant that the projects under
+# ~/Library/Mobile Documents depend on still applies.
+#
+# The timestamps are why this is a script rather than an inline plist command:
+# launchd logs nothing for these jobs, and a server exit ends every session it
+# was serving, so this log is the only record of when one happened.
+
+set -euo pipefail
+
+readonly name=${1:?usage: rc_serve <project-name>}
+
+log() { printf '%s rc_serve[%s] %s\n' "$(date '+%F %T')" "$name" "$*" >&2; }
+
+# Job control would move claude into its own process group, out of reach of
+# the signal launchd sends the job.
+setopt no_monitor
+
+log "starting claude remote-control"
+claude remote-control --spawn same-dir --remote-control-session-name-prefix "$name" &
+claude_pid=$!
+
+# An interactive zsh ignores SIGTERM, so launchd's stop signal has to be
+# trapped and forwarded.
+trap 'kill -TERM $claude_pid' TERM
+
+# A trapped signal interrupts `wait`, and returning before claude has gone
+# would let launchd start the next server before this one deregistered, which
+# fails the new registration with HTTP 409. The ignored status is that
+# interruption (128+signal); the last completed wait leaves claude's own.
+exit_status=0
+while kill -0 "$claude_pid" 2>/dev/null; do
+  wait "$claude_pid" || exit_status=$?
+done
+
+log "claude exited with status $exit_status"
+exit "$exit_status"

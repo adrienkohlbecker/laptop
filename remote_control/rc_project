@@ -16,6 +16,9 @@
 # spawns works directly in that folder (`--spawn same-dir`), so concurrent
 # sessions share one checkout. The agents are rendered from claude_rc.plist.
 #
+# Each server is rc_serve, started by the agent under a login shell, which
+# timestamps the server's starts and exits into the project's log.
+#
 # claude updates itself in the background, but a running server keeps its old
 # binary. `start` therefore also installs a nightly agent (claude_rc_refresh.plist)
 # that runs `refresh`: servers whose binary differs from the current `claude`
@@ -37,6 +40,7 @@ IFS=$'\n\t'
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 TEMPLATE="$SCRIPT_DIR/claude_rc.plist"
+SERVE="$SCRIPT_DIR/rc_serve"
 REFRESH_TEMPLATE="$SCRIPT_DIR/claude_rc_refresh.plist"
 WORK_DIR="$HOME/Work"
 AGENTS_DIR="$HOME/Library/LaunchAgents"
@@ -99,7 +103,9 @@ render_plist() {
   cp "$TEMPLATE" "$TMP_PLIST"
   plutil -replace Label -string "$LABEL_PREFIX.$name" "$TMP_PLIST"
   # -replace on an array index inserts rather than replaces, so the template's
-  # arguments end at the name-prefix flag and the name is appended.
+  # arguments end at the command string and these two are appended: rc_serve
+  # becomes its $0 and the project name its $1.
+  plutil -insert ProgramArguments -string "$SERVE" -append "$TMP_PLIST"
   plutil -insert ProgramArguments -string "$name" -append "$TMP_PLIST"
   plutil -replace WorkingDirectory -string "$dir" "$TMP_PLIST"
   plutil -replace StandardErrorPath -string "$(log_path "$name")" "$TMP_PLIST"
