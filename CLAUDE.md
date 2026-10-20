@@ -77,3 +77,7 @@ remote_control/rc_project refresh           # restart servers running an outdate
 - **dotfiles are a plain repo deployed via stow** (bootstrap clone at `~/Work/dotfiles`), not a bare git repo and not submodules. vim/zsh plugins are fetched by mise's `http` backend (see the dotfiles `config.toml`).
 - `install.sh` clones the dotfiles repo over **https** (a fresh machine has no SSH key yet); the dotfiles repo's own `origin` is SSH.
 - **macOS `defaults`:** the `settings` step `killall`s Finder, Dock and SystemUIServer to apply their prefs live; the `NSGlobalDomain` keyboard prefs (KeyRepeat, InitialKeyRepeat, ApplePressAndHoldEnabled) have no live-reload path and take effect on next login.
+
+## Project notes
+
+`notes/` is the private notes repository (`project_notes` skill); keep its content out of this repository's files and commits.
