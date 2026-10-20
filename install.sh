@@ -13,7 +13,8 @@
 #
 # In the Tart test VM (packer/laptop.pkr.hcl) it runs with LAPTOP_VM=1, which
 # makes it non-interactive: sudo and FileVault credentials come from
-# LAPTOP_BECOME_PASS (default "admin"), and App Store apps are skipped.
+# LAPTOP_BECOME_PASS (required; the packer template sets "admin"), and App Store
+# apps are skipped.
 
 set -euo pipefail
 IFS=$'\n\t'

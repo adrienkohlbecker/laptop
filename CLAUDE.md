@@ -47,7 +47,7 @@ mise run test-vm                      # packer init + build with defaults
 mise run test-vm -- -var vm_base_name=tahoe-vanilla   # reuse a local clone, no re-download
 ```
 
-How it works: the repo is mounted **read-only** into the VM (Tart exposes it at `/Volumes/My Shared Files/laptop`) and `install.sh` provisions straight from the mount, so your **local working copy — including uncommitted changes — is tested, no push required**. `LAPTOP_VM=1` makes `install.sh` non-interactive: it takes the sudo/FileVault password from `LAPTOP_BECOME_PASS` (default `admin`) and bridges `LAPTOP_VM` → `HOMEBREW_LAPTOP_VM` so the Brewfile skips its App Store apps.
+How it works: the repo is mounted **read-only** into the VM (Tart exposes it at `/Volumes/My Shared Files/laptop`) and `install.sh` provisions straight from the mount, so your **local working copy — including uncommitted changes — is tested, no push required**. `LAPTOP_VM=1` makes `install.sh` non-interactive: it takes the sudo/FileVault password from `LAPTOP_BECOME_PASS` (required in VM mode; the packer template sets `admin`) and bridges `LAPTOP_VM` → `HOMEBREW_LAPTOP_VM` so the Brewfile skips its App Store apps.
 
 Gotchas: the default `*-vanilla` image ships the Command Line Tools but not Homebrew (which `install.sh` installs, hence `NONINTERACTIVE=1`). The `test-vm` task uses a variadic arg placed before the template, so `mise run test-vm -- <flags>` forwards `-var …`/`-force` correctly to `packer build`.
 
