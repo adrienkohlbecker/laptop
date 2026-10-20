@@ -6,8 +6,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This repo provisions a personal macOS laptop (developer machine of `adrienkohlbecker`) with a single bash script, `install.sh`. There is no application code or build step — running the script *is* the deliverable, and the end-to-end check is running it in a throwaway VM (`mise run test-vm`, see below). It targets one machine set up once; it is not built for fleet-wide convergence, but every step is individually idempotent, so re-running is safe.
 
-(It was previously an Ansible playbook; that was dropped in favour of one readable, streamed script. There is no longer any `ansible.cfg`, `site.yml`, `roles/`, or `start.sh`.)
-
 This repo is one of several that together set up the machine; it owns Homebrew packages, GUI/App Store apps, macOS defaults, and bootstrapping the runtime/dotfiles managers. It deliberately does **not** own:
 - **dotfiles** — a separate repo, deployed with GNU stow. `install.sh` clones it to `~/Work/dotfiles`, and that is the directory the `dotfiles` step stows from.
 - **runtime/CLI tool versions** — declared in mise config that lives *in the dotfiles repo*, not here.
@@ -76,6 +74,6 @@ remote_control/rc_project refresh           # restart servers running an outdate
 ## Conventions & gotchas
 
 - **Bootstrap ordering / chicken-and-egg:** the mise config is delivered by stow, and `stow`/`mise` binaries come from Homebrew — hence the strict `packages → dotfiles → runtimes` order. `install.sh` runs `eval "$(brew shellenv)"` after installing Homebrew so the rest of the script (and a fresh machine with no brew on PATH) can find `brew`/`stow`/`mise`.
-- **dotfiles are a plain repo deployed via stow** (bootstrap clone at `~/Work/dotfiles`), not a bare git repo and not submodules. vim/zsh plugins that used to be git submodules are now fetched by mise's `http` backend (see the dotfiles `config.toml`).
+- **dotfiles are a plain repo deployed via stow** (bootstrap clone at `~/Work/dotfiles`), not a bare git repo and not submodules. vim/zsh plugins are fetched by mise's `http` backend (see the dotfiles `config.toml`).
 - `install.sh` clones the dotfiles repo over **https** (a fresh machine has no SSH key yet); the dotfiles repo's own `origin` is SSH.
 - **macOS `defaults`:** the `settings` step `killall`s Finder, Dock and SystemUIServer to apply their prefs live; the `NSGlobalDomain` keyboard prefs (KeyRepeat, InitialKeyRepeat, ApplePressAndHoldEnabled) have no live-reload path and take effect on next login.
