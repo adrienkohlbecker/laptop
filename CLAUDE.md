@@ -17,7 +17,7 @@ This repo is one of several that together set up the machine; it owns Homebrew p
 ./install.sh settings         # run only the named section(s)
 ```
 
-`install.sh` is run from a checkout (your `~/Work/laptop`, or the read-only VM mount); it provisions from its own directory (`SCRIPT_DIR`) and uses the `Brewfile` next to it. On a fresh machine, `git clone` the repo first (cloning triggers the Command Line Tools install), then run it. Some steps need sudo — on a real machine it prompts once up front and keeps the timestamp warm; in the VM the password comes from the environment (see below).
+`install.sh` is run from a checkout (your `~/Desktop/laptop`, or the read-only VM mount); it provisions from its own directory (`SCRIPT_DIR`) and uses the `Brewfile` next to it. On a fresh machine, `git clone` the repo first (cloning triggers the Command Line Tools install), then run it. Some steps need sudo — on a real machine it prompts once up front and keeps the timestamp warm; in the VM the password comes from the environment (see below).
 
 ## Architecture
 
