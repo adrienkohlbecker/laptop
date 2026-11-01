@@ -23,8 +23,12 @@ log() { printf '%s rc_serve[%s] %s\n' "$(date '+%F %T')" "$name" "$*" >&2; }
 # the signal launchd sends the job.
 setopt no_monitor
 
+# By default each server start pre-creates an idle session, which would add an
+# empty one to the app's sidebar on every restart (crash, refresh, login);
+# --no-create-session-in-dir leaves sessions to be started from the app.
 log "starting claude remote-control"
-claude remote-control --spawn same-dir --remote-control-session-name-prefix "$name" &
+claude remote-control --spawn same-dir --no-create-session-in-dir \
+  --remote-control-session-name-prefix "$name" &
 claude_pid=$!
 
 # An interactive zsh ignores SIGTERM, so launchd's stop signal has to be
