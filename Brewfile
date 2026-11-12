@@ -3,9 +3,10 @@
 # `brew bundle` handles its own ordering (taps -> brews -> casks -> mas).
 
 # Homebrew refuses formulae from non-official taps until they are trusted;
-# `trusted: true` on an entry records that trust for just that formula.
+# `trusted: true` on a formula, or `trusted: { formulae: [...] }` on its tap,
+# trusts just those formulae. softnet is tart's dependency.
 tap "gitlab/shared-runners", "https://gitlab.com/gitlab-org/ci-cd/shared-runners/homebrew.git"
-tap "openai/tools"
+tap "openai/tools", trusted: { formulae: ["softnet", "tart"] }
 
 brew "aws-vault"
 brew "awscli"
@@ -40,7 +41,7 @@ brew "moreutils"
 brew "mosh"
 brew "ncdu"
 brew "nnn"
-brew "openai/tools/tart", trusted: true
+brew "openai/tools/tart"
 brew "pandoc"
 brew "parallel"
 brew "pinentry-mac"
