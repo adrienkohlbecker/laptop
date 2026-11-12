@@ -224,10 +224,12 @@ configure_keka() {
   local extension=com.aone.keka.KekaFinderIntegration
   [[ -d $app && -d $helper ]] || die "Keka is missing — run the 'packages' section first"
 
-  # A freshly installed app may not be known to LaunchServices yet; registering
-  # it also registers its Finder extension with pluginkit.
+  # A freshly installed app may not be known to LaunchServices yet, which the
+  # helper below needs. pluginkit discovers the app's extension asynchronously,
+  # and `-e use` silently ignores an unknown id, so add the extension first.
   info "Keka: enable the Finder extension"
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
+  pluginkit -a "$app/Contents/PlugIns/KekaFinderIntegration.appex"
   pluginkit -e use -i "$extension"
   [[ "$(pluginkit -m -i "$extension")" == +* ]] || die "Keka's Finder extension did not enable"
 
