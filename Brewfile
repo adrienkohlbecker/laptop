@@ -71,7 +71,6 @@ brew "yt-dlp"
 
 cask "1password"
 cask "1password-cli"
-cask "aegisub"
 cask "alt-tab"
 cask "arq"
 cask "calibre"
