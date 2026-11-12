@@ -216,6 +216,36 @@ runtimes() {
   ok "Runtimes installed"
 }
 
+# Keka (the Brewfile's archiver): Finder extension, default app for every
+# archive type it supports, and archives moved to the Trash after extraction.
+configure_keka() {
+  local app=/Applications/Keka.app
+  local helper=/Applications/KekaExternalHelper.app
+  local extension=com.aone.keka.KekaFinderIntegration
+  [[ -d $app && -d $helper ]] || die "Keka is missing — run the 'packages' section first"
+
+  # A freshly installed app may not be known to LaunchServices yet; registering
+  # it also registers its Finder extension with pluginkit.
+  info "Keka: enable the Finder extension"
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
+  pluginkit -e use -i "$extension"
+  [[ "$(pluginkit -m -i "$extension")" == +* ]] || die "Keka's Finder extension did not enable"
+
+  # Keka is sandboxed and cannot claim file types itself; the helper does it
+  # headlessly with --set-as-default.
+  info "Keka: set as the default app for archives"
+  "$helper/Contents/MacOS/KekaExternalHelper" --set-as-default
+
+  # The sandboxed app reads its prefs from its container, and `defaults` only
+  # targets the container once it exists, so start Keka once in CLI mode
+  # (prints usage and exits, no GUI) to create it. || true: that usage exit is
+  # expected; the container check below is what matters.
+  info "Keka: move archives to the Trash after extraction"
+  "$app/Contents/MacOS/Keka" --cli >/dev/null 2>&1 || true
+  [ -d "$HOME/Library/Containers/com.aone.keka/Data" ] || die "Keka's sandbox container was not created"
+  defaults write com.aone.keka DeleteAfterExtraction -bool true
+}
+
 settings() {
   step "macOS settings"
 
@@ -300,6 +330,8 @@ settings() {
   defaults write com.apple.menuextra.clock ShowDayOfWeek -bool true
   defaults write com.apple.menuextra.clock ShowAMPM -bool true
   defaults write com.apple.menuextra.clock ShowDate -int 0
+
+  configure_keka
 
   # tart recommends shortening the bootpd DHCP lease from 86400s to 600s so
   # running many VMs daily doesn't exhaust the lease pool.
