@@ -216,36 +216,21 @@ runtimes() {
   ok "Runtimes installed"
 }
 
-# Keka (the Brewfile's archiver): Finder extension, default app for every
-# archive type it supports, and archives moved to the Trash after extraction.
+# Keka (the Brewfile's archiver): enable its Finder extension. Its default-app
+# and trash-after-extraction settings stay manual: both need Keka opened once,
+# which waits on Gatekeeper's first-launch prompt, and macOS 26 holds
+# default-handler changes for user consent, so neither works headlessly.
 configure_keka() {
   local app=/Applications/Keka.app
-  local helper=/Applications/KekaExternalHelper.app
   local extension=com.aone.keka.KekaFinderIntegration
-  [[ -d $app && -d $helper ]] || die "Keka is missing — run the 'packages' section first"
+  [ -d "$app" ] || die "Keka is missing — run the 'packages' section first"
 
-  # A freshly installed app may not be known to LaunchServices yet, which the
-  # helper below needs. pluginkit discovers the app's extension asynchronously,
-  # and `-e use` silently ignores an unknown id, so add the extension first.
+  # Homebrew installs Keka quarantined and unopened, so pluginkit has not
+  # registered its extension yet, and `-e use` silently ignores an unknown id.
   info "Keka: enable the Finder extension"
-  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
   pluginkit -a "$app/Contents/PlugIns/KekaFinderIntegration.appex"
   pluginkit -e use -i "$extension"
   [[ "$(pluginkit -m -i "$extension")" == +* ]] || die "Keka's Finder extension did not enable"
-
-  # Keka is sandboxed and cannot claim file types itself; the helper does it
-  # headlessly with --set-as-default.
-  info "Keka: set as the default app for archives"
-  "$helper/Contents/MacOS/KekaExternalHelper" --set-as-default
-
-  # The sandboxed app reads its prefs from its container, and `defaults` only
-  # targets the container once it exists, so start Keka once in CLI mode
-  # (prints usage and exits, no GUI) to create it. || true: that usage exit is
-  # expected; the container check below is what matters.
-  info "Keka: move archives to the Trash after extraction"
-  "$app/Contents/MacOS/Keka" --cli >/dev/null 2>&1 || true
-  [ -d "$HOME/Library/Containers/com.aone.keka/Data" ] || die "Keka's sandbox container was not created"
-  defaults write com.aone.keka DeleteAfterExtraction -bool true
 }
 
 settings() {
@@ -353,6 +338,7 @@ settings() {
 
   ok "Settings applied"
   warn "Log out and back in to apply the keyboard prefs (key repeat, accent popup)."
+  warn "Open Keka once; in its settings, set it as the default app and enable moving archives to the Trash after extraction."
 }
 
 # --- main --------------------------------------------------------------------
