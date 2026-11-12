@@ -2,13 +2,14 @@
 # Installed (idempotently) by `brew bundle`, driven by install.sh's `packages` step.
 # `brew bundle` handles its own ordering (taps -> brews -> casks -> mas).
 
-tap "cirruslabs/cli"
+# Homebrew refuses formulae from non-official taps until they are trusted;
+# `trusted: true` on an entry records that trust for just that formula.
 tap "gitlab/shared-runners", "https://gitlab.com/gitlab-org/ci-cd/shared-runners/homebrew.git"
+tap "openai/tools"
 
 brew "aws-vault"
 brew "awscli"
 brew "btop"
-brew "cirruslabs/cli/tart"
 brew "coreutils"
 brew "curl"
 brew "direnv"
@@ -23,7 +24,7 @@ brew "findutils"
 brew "gh"
 brew "git"
 brew "git-lfs"
-brew "gitlab/shared-runners/sshpass"
+brew "gitlab/shared-runners/sshpass", trusted: true
 brew "glab"
 brew "gnu-sed"
 brew "gnu-tar"
@@ -39,6 +40,7 @@ brew "moreutils"
 brew "mosh"
 brew "ncdu"
 brew "nnn"
+brew "openai/tools/tart", trusted: true
 brew "pandoc"
 brew "parallel"
 brew "pinentry-mac"
