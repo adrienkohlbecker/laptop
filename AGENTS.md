@@ -25,7 +25,7 @@ This repo is one of several that together set up the machine; it owns Homebrew p
 2. `packages` — `brew bundle install --no-upgrade` against the repo's `Brewfile` (taps, CLI formulae incl. `mise`/`stow`, casks, App Store apps). Streams live. `brew bundle` is idempotent and orders taps → brews → casks → mas itself.
 3. `dotfiles` — delegates to the dotfiles repo's own `mise run restow` task (which runs `stow --restow */` from `~/Work/dotfiles` into `$HOME` and hardens `~/.gnupg` to `0700`); `install.sh` just `mise trust`s the fresh clone first. **Must follow `packages`** (needs `mise`/`stow`) and **precede `runtimes`** (deploys `~/.config/mise/config.toml` + `config.mac.toml` and the `~/.default-*` lists mise reads).
 4. `runtimes` — `MISE_ENV=mac mise install`, run **from `$HOME`** so the repo-local `mise.toml` (the test harness, see below) is not loaded. The global `config.toml` holds cross-platform CLI tools; `config.mac.toml` (gated by `MISE_ENV=mac`) adds language runtimes (python, ruby, node, go) and mac-only tools.
-5. `settings` — system settings that need sudo (SSH Keychain stanza, Touch ID for sudo, application firewall, no idle sleep on AC so Remote Control servers stay reachable, `softwareupdate --schedule on`, a shorter bootpd DHCP lease for tart VMs) and user preferences via `defaults write`; the function is the full list.
+5. `settings` — system settings that need sudo (SSH Keychain stanza, Touch ID for sudo, application firewall, no idle sleep on AC so Claude Desktop stays reachable, `softwareupdate --schedule on`, a shorter bootpd DHCP lease for tart VMs) and user preferences via `defaults write`; the function is the full list.
 
 ### What is and isn't configured here
 
@@ -47,27 +47,13 @@ How it works: the repo is mounted **read-only** into the VM (Tart exposes it at 
 
 Gotchas: the default `*-vanilla` image ships the Command Line Tools but not Homebrew (which `install.sh` installs, hence `NONINTERACTIVE=1`). The `test-vm` task uses a variadic arg placed before the template, so `mise run test-vm -- <flags>` forwards `-var …`/`-force` correctly to `packer build`.
 
-## Remote Control servers (`remote_control/rc_project`)
+## Claude Desktop Remote Control
 
-A standalone tool, not an `install.sh` section (it needs a signed-in `claude`). It keeps a Claude Code Remote Control server running per project, one LaunchAgent each, so projects are reachable from the Claude mobile app. launchd starts them at login and restarts them after crashes. Each agent is rendered from `remote_control/claude_rc.plist` into `~/Library/LaunchAgents/com.ak.claude_rc.<name>.plist`, with stderr logged to `~/Library/Logs/claude_rc/<name>.log`. The agent runs `remote_control/rc_serve`, which supervises the one `claude` process for that project.
+Claude Desktop serves local project folders to the Claude mobile app and claude.ai/code. In Settings → Claude Code → Remote Control, pin the folders that should always appear in the remote picker. A listed parent can also serve its project subfolders.
 
-```bash
-remote_control/rc_project start <project>   # folder name under ~/Work, or a path
-remote_control/rc_project stop <project>
-remote_control/rc_project list
-remote_control/rc_project logs <project>
-remote_control/rc_project refresh           # restart servers running an outdated claude
-```
+Keep Claude Desktop running and the Mac awake. To start Claude at login, add it under System Settings → General → Login Items & Extensions → Open at Login. Remote sessions may share the same checkout as local sessions. Use the folder's worktree option when sessions need isolation.
 
-- The `laptop` server acts as the hub: from the phone, open a session in it and ask it to start another project, which then appears as its own environment in the app.
-- One-time prerequisites at the Mac, since launchd has no terminal to answer prompts: run `claude remote-control` once interactively to accept its "Enable Remote Control?" prompt, and run `claude` in each project folder to accept the trust dialog. The script refuses untrusted folders and never marks them trusted itself; trust is per folder, and a trusted parent doesn't count.
-- `claude` runs as a child of `zsh -lic`, so sessions inherit the interactive shell environment (mise, PATH, exports). Sessions use `--spawn same-dir`: they all share the project checkout. Servers start with `--no-create-session-in-dir`, so a server start doesn't pre-create an idle session; every session is started on demand from the app.
-- **A server exit always ends the sessions it was serving.** In `--spawn same-dir` mode they are its child processes, and the flags that would reattach one (`--continue`, `--session-id`) cannot be combined with `--spawn`, so nothing can re-adopt them; the app shows such a session as offline. The transcript survives regardless, at `~/.claude/projects/<slug>/<session-id>.jsonl` — `cd <project> && claude --resume <session-id>` picks it up (add `--fork-session` to leave the original untouched). Remote Control sessions have `entrypoint: sdk-cli` and are not offered by `--resume`'s picker, so recovering one needs its id.
-- launchd jobs can't answer macOS privacy prompts, so folders under `~/Library/Mobile Documents` (iCloud Drive) are unreadable until `/bin/zsh` has Full Disk Access (System Settings → Privacy & Security). zsh deliberately stays the parent process so that grant applies; see the template's comment.
-- **`list` says `serving` only when a `claude` runs under the job**, since `rc_serve` outlives one that cannot register — launchd calls such a job `running` while it serves nothing, and `list` calls it `no server`. There is deliberately no watchdog or alerting: `KeepAlive` already restarts a dead job forever, and anything heartbeat-shaped reads the Mac's sleep as an outage. The dated `starting`/`exited` pairs in each project's log are the record.
-- claude updates itself in the background, but a running server keeps its old binary. `start` also installs `com.ak.claude_rc_refresh` (from `remote_control/claude_rc_refresh.plist`), which runs `refresh` daily at 04:30 and restarts only servers whose binary differs from the current `claude` (logged to `~/Library/Logs/claude_rc_refresh.log`). Restarted servers bring their sessions back, but a turn in progress is interrupted. Stopping the last server removes the refresh agent.
-- Agents are keyed by folder name; `start`/`stop` refuse to touch an agent installed for a different folder of the same name.
-- Stopping or restarting a project ends the sessions it serves, including the one running the command if it's served from that project.
+For recovery of sessions from the former stand-alone servers, see `~/.agents/notes/remote_control.md`.
 
 ## Conventions & gotchas
 

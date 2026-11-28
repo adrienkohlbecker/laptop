@@ -260,9 +260,8 @@ settings() {
   info "Enable the application firewall"
   sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on >/dev/null
 
-  # Never idle-sleep on AC power, so Remote Control servers
-  # (remote_control/rc_project) stay reachable from the phone. The display
-  # still sleeps, and battery settings are left alone.
+  # Keep Claude Desktop reachable from the phone while on AC power. The
+  # display still sleeps, and battery settings are left alone.
   info "Disable idle system sleep on AC power"
   sudo pmset -c sleep 0
 
