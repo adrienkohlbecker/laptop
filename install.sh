@@ -317,10 +317,10 @@ settings() {
   defaults write com.apple.menuextra.clock ShowAMPM -bool true
   defaults write com.apple.menuextra.clock ShowDate -int 0
 
-  # Preview prints at Scale 100% instead of Scale to Fit, which shrinks every
-  # page into the printer's unprintable margins (A4 drawings came out at ~95%).
-  # Preview ignores a PDF's /PrintScaling /None, so only this pref fixes it.
-  defaults write com.apple.Preview PVImagePrintingScaleMode -int 0
+  # Default to Scale 100% so Preview preserves the dimensions of printed drawings.
+  # Use the container preference path even before Preview's first launch.
+  defaults write "$HOME/Library/Containers/com.apple.Preview/Data/Library/Preferences/com.apple.Preview" \
+    PVImagePrintingScaleMode -int 0
 
   configure_keka
 
